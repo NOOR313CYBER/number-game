@@ -1,0 +1,97 @@
+
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>بازی حدس عدد</title>
+<style>
+body {
+  margin: 0;
+  background: #172033;
+  color: white;
+  font-family: Tahoma, sans-serif;
+  text-align: center;
+  padding: 35px 15px;
+}
+.game {
+  max-width: 380px;
+  margin: 30px auto;
+  background: #25334d;
+  padding: 25px;
+  border-radius: 20px;
+}
+input, button {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 15px;
+  margin: 10px 0;
+  border: 0;
+  border-radius: 10px;
+  font-size: 18px;
+}
+button {
+  background: #16a34a;
+  color: white;
+  cursor: pointer;
+}
+#message { color: #facc15; }
+</style>
+</head>
+<body>
+<div class="game">
+  <h2>🎮 بازی حدس عدد</h2>
+  <p>یک عدد بین ۱ تا ۲۰ حدس بزن</p>
+
+  <input id="guess" type="number" min="1" max="20"
+         placeholder="عدد مورد نظر">
+
+  <button onclick="checkGuess()">ثبت حدس</button>
+  <button onclick="startGame()">شروع دوباره</button>
+
+  <p id="message">برای شروع بازی حدس بزن!</p>
+  <p id="counter">تعداد تلاش‌ها: ۰</p>
+</div>
+
+<script>
+let number = Math.floor(Math.random() * 20) + 1;
+let attempts = 0;
+let finished = false;
+
+function checkGuess() {
+  if (finished) return;
+
+  const value = Number(document.getElementById("guess").value);
+  const message = document.getElementById("message");
+
+  if (!Number.isInteger(value) || value < 1 || value > 20) {
+    message.textContent = "یک عدد بین ۱ تا ۲۰ وارد کن!";
+    return;
+  }
+
+  attempts++;
+  document.getElementById("counter").textContent =
+    "تعداد تلاش‌ها: " + attempts;
+
+  if (value < number) {
+    message.textContent = "عدد بزرگ‌تری امتحان کن ⬆️";
+  } else if (value > number) {
+    message.textContent = "عدد کوچک‌تری امتحان کن ⬇️";
+  } else {
+    message.textContent = "آفرین! برنده شدی 🎉";
+    finished = true;
+  }
+}
+
+function startGame() {
+  number = Math.floor(Math.random() * 20) + 1;
+  attempts = 0;
+  finished = false;
+
+  document.getElementById("guess").value = "";
+  document.getElementById("message").textContent = "بازی جدید شروع شد!";
+  document.getElementById("counter").textContent = "تعداد تلاش‌ها: ۰";
+}
+</script>
+</body>
+</html>
