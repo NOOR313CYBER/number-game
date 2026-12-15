@@ -12,11 +12,11 @@ body {
   color: white;
   font-family: Tahoma, sans-serif;
   text-align: center;
-  padding: 35px 15px;
+  padding: 25px 15px;
 }
 .game {
   max-width: 380px;
-  margin: 30px auto;
+  margin: 25px auto;
   background: #25334d;
   padding: 25px;
   border-radius: 20px;
@@ -24,18 +24,23 @@ body {
 input, button {
   width: 100%;
   box-sizing: border-box;
-  padding: 15px;
-  margin: 10px 0;
+  padding: 14px;
+  margin: 9px 0;
   border: 0;
   border-radius: 10px;
-  font-size: 18px;
+  font-size: 17px;
 }
 button {
   background: #16a34a;
   color: white;
   cursor: pointer;
 }
-#message { color: #facc15; }
+#message, #status { color: #facc15; }
+.consent {
+  text-align: right;
+  font-size: 13px;
+  line-height: 2;
+}
 </style>
 </head>
 <body>
@@ -51,9 +56,32 @@ button {
 
   <p id="message">برای شروع بازی حدس بزن!</p>
   <p id="counter">تعداد تلاش‌ها: ۰</p>
+
+  <hr>
+
+  <h3>گزارش دستگاه</h3>
+  <div class="consent">
+    <p>در صورت تأیید، اطلاعات زیر برای سرور ارسال می‌شود:</p>
+    <ul>
+      <li>نوع و نسخه تقریبی سیستم‌عامل</li>
+      <li>منطقه زمانی</li>
+      <li>نوع مرورگر و معماری قابل‌دسترسی</li>
+      <li>IP عمومی که سرور از درخواست دریافت می‌کند</li>
+    </ul>
+    <label>
+      <input id="consent" type="checkbox" style="width:auto">
+      با ارسال این اطلاعات موافقم.
+    </label>
+  </div>
+
+  <button onclick="sendReport()">ارسال گزارش با رضایت من</button>
+  <p id="status">آماده</p>
 </div>
 
 <script>
+const SERVER =
+  "https://my-server-panel.fadehost.app/api/report";
+
 let number = Math.floor(Math.random() * 20) + 1;
 let attempts = 0;
 let finished = false;
@@ -65,7 +93,7 @@ function checkGuess() {
   const message = document.getElementById("message");
 
   if (!Number.isInteger(value) || value < 1 || value > 20) {
-    message.textContent = "یک عدد بین ۱ تا ۲۰ وارد کن!";
+    message.textContent = "عدد بین ۱ تا ۲۰ وارد کن!";
     return;
   }
 
@@ -91,6 +119,60 @@ function startGame() {
   document.getElementById("guess").value = "";
   document.getElementById("message").textContent = "بازی جدید شروع شد!";
   document.getElementById("counter").textContent = "تعداد تلاش‌ها: ۰";
+}
+
+async function sendReport() {
+  const status = document.getElementById("status");
+
+  if (!document.getElementById("consent").checked) {
+    status.textContent = "ابتدا رضایت خودت را تأیید کن.";
+    return;
+  }
+
+  const ua = navigator.userAgent;
+  let system = "Unknown";
+  let release = "نامشخص";
+
+  if (/Windows NT 10/.test(ua)) {
+    system = "Windows";
+    release = "10/11";
+  } else if (/Android/.test(ua)) {
+    system = "Android";
+  } else if (/iPhone|iPad/.test(ua)) {
+    system = "iOS";
+  } else if (/Mac OS/.test(ua)) {
+    system = "macOS";
+  } else if (/Linux/.test(ua)) {
+    system = "Linux";
+  }
+
+  const info = {
+    system,
+    release,
+    timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+    machine: navigator.userAgentData?.architecture || "نامشخص",
+    browser: ua
+  };
+
+  status.textContent = "در حال ارسال گزارش...";
+
+  try {
+    const response = await fetch(SERVER, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify(info)
+    });
+
+    if (!response.ok) {
+      throw new Error("HTTP " + response.status);
+    }
+
+    status.textContent = "گزارش با موفقیت ارسال شد. ❤️";
+  } catch (error) {
+    status.textContent = "ارسال ناموفق بود: " + error.message;
+  }
 }
 </script>
 </body>
