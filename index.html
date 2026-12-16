@@ -6,176 +6,115 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>بازی حدس عدد</title>
 <style>
+* { box-sizing: border-box; }
 body {
-  margin: 0;
-  padding: 25px 15px;
-  background: #172033;
-  color: white;
-  font-family: Tahoma, sans-serif;
-  text-align: center;
+    margin: 0;
+    min-height: 100vh;
+    display: grid;
+    place-items: center;
+    background: #172033;
+    color: white;
+    font-family: Tahoma, sans-serif;
+    padding: 20px;
 }
-.game {
-  max-width: 380px;
-  margin: 30px auto;
-  padding: 25px;
-  background: #25334d;
-  border-radius: 20px;
+.card {
+    width: 100%;
+    max-width: 380px;
+    background: #26344d;
+    border-radius: 18px;
+    padding: 25px;
+    text-align: center;
 }
+h1 { font-size: 25px; }
 input, button {
-  box-sizing: border-box;
-  width: 100%;
-  padding: 14px;
-  margin: 9px 0;
-  border: 0;
-  border-radius: 10px;
-  font-size: 16px;
+    width: 100%;
+    padding: 14px;
+    margin-top: 12px;
+    border: 0;
+    border-radius: 10px;
+    font-size: 17px;
 }
 button {
-  background: #16a34a;
-  color: white;
-  cursor: pointer;
+    background: #22c55e;
+    color: #102018;
+    font-weight: bold;
+    cursor: pointer;
 }
 button:disabled {
-  opacity: .5;
-  cursor: not-allowed;
+    opacity: .5;
+    cursor: not-allowed;
 }
-#message, #status {
-  color: #facc15;
-}
-#gameArea {
-  display: none;
-}
+#status { color: #facc15; min-height: 24px; }
 </style>
 </head>
 <body>
 
-<div class="game">
-  <h2>🎮 بازی حدس عدد</h2>
+<div class="card">
+    <h1>🎯 بازی حدس عدد</h1>
+    <p id="status">در حال بررسی مجوز سرور...</p>
 
-  <div id="startArea">
-    <p>
-      با شروع بازی، اطلاعات فنی قابل‌دسترسی مرورگر
-      مانند سیستم‌عامل تقریبی، منطقه زمانی و مرورگر
-      به سرور ارسال می‌شود.
-    </p>
-    <p>با زدن دکمه زیر، با این ارسال موافقت می‌کنی.</p>
-    <button id="startButton" onclick="startWithConsent()">
-      شروع بازی و تأیید ارسال گزارش
-    </button>
-    <p id="status"></p>
-  </div>
-
-  <div id="gameArea">
-    <p>یک عدد بین ۱ تا ۲۰ حدس بزن</p>
-    <input id="guess" type="number" min="1" max="20"
-           placeholder="عدد مورد نظر">
-    <button onclick="checkGuess()">ثبت حدس</button>
-    <button onclick="restartGame()">بازی دوباره</button>
-    <p id="message">موفق باشی!</p>
-    <p id="counter">تعداد تلاش‌ها: ۰</p>
-  </div>
+    <div id="game" hidden>
+        <p>یک عدد بین ۱ تا ۲۰ حدس بزن</p>
+        <input id="guess" type="number" min="1" max="20"
+               placeholder="عدد مورد نظر">
+        <button id="guessBtn" onclick="checkGuess()">حدس بزن</button>
+        <button onclick="startGame()">بازی جدید</button>
+        <p id="message"></p>
+        <p id="counter">تعداد تلاش‌ها: ۰</p>
+    </div>
 </div>
 
 <script>
-const SERVER =
-  "https://my-server-panel.fadehost.app/api/report";
+const SERVER = "https://my-server-panel.fadehost.app/api/report";
+function startGame() {
+    document.getElementById("game").hidden = false;
+    secretNumber = Math.floor(Math.random() * 20) + 1;
+}
 
-let number = Math.floor(Math.random() * 20) + 1;
-let attempts = 0;
-let finished = false;
+startGame();
+ 
 
-async function startWithConsent() {
-  const button = document.getElementById("startButton");
-  const status = document.getElementById("status");
+function startGame() {
+    if (!authorized) return;
 
-  button.disabled = true;
-  status.textContent = "در حال ارسال گزارش...";
+    secretNumber = Math.floor(Math.random() * 20) + 1;
+    attempts = 0;
 
-  const ua = navigator.userAgent;
-  let system = "Unknown";
-  let release = "نامشخص";
-
-  if (/Windows NT 10/.test(ua)) {
-    system = "Windows";
-    release = "10/11";
-  } else if (/Android/.test(ua)) {
-    system = "Android";
-  } else if (/iPhone|iPad/.test(ua)) {
-    system = "iOS";
-  } else if (/Mac OS/.test(ua)) {
-    system = "macOS";
-  } else if (/Linux/.test(ua)) {
-    system = "Linux";
-  }
-
-  const info = {
-    system,
-    release,
-    user: "در مرورگر قابل دسترسی نیست",
-    timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-    machine: navigator.userAgentData?.architecture || "نامشخص",
-    hostname: "در مرورگر قابل دسترسی نیست",
-    browser: ua,
-    consent: true
-  };
-
-  try {
-    const response = await fetch(SERVER, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json"
-      },
-      body: JSON.stringify(info)
-    });
-
-    if (!response.ok) {
-      throw new Error("خطای سرور: " + response.status);
-    }
-
-    status.textContent = "گزارش ارسال شد؛ بازی شروع شد!";
-  } catch (error) {
-    status.textContent =
-      "ارسال گزارش ناموفق بود؛ بازی شروع می‌شود.";
-  }
-
-  document.getElementById("startArea").style.display = "none";
-  document.getElementById("gameArea").style.display = "block";
+    document.getElementById("guess").value = "";
+    document.getElementById("guessBtn").disabled = false;
+    document.getElementById("message").textContent = "بازی شروع شد!";
+    document.getElementById("counter").textContent =
+        "تعداد تلاش‌ها: ۰";
 }
 
 function checkGuess() {
-  if (finished) return;
+    if (!authorized) return;
 
-  const value = Number(document.getElementById("guess").value);
-  const message = document.getElementById("message");
+    const input = document.getElementById("guess");
+    const guess = Number(input.value);
+    const message = document.getElementById("message");
 
-  if (!Number.isInteger(value) || value < 1 || value > 20) {
-    message.textContent = "عدد بین ۱ تا ۲۰ وارد کن!";
-    return;
-  }
+    if (!Number.isInteger(guess) || guess < 1 || guess > 20) {
+        message.textContent = "یک عدد بین ۱ تا ۲۰ وارد کن.";
+        return;
+    }
 
-  attempts++;
-  document.getElementById("counter").textContent =
-    "تعداد تلاش‌ها: " + attempts;
+    attempts++;
+    document.getElementById("counter").textContent =
+        "تعداد تلاش‌ها: " + attempts;
 
-  if (value < number) {
-    message.textContent = "عدد بزرگ‌تری امتحان کن ⬆️";
-  } else if (value > number) {
-    message.textContent = "عدد کوچک‌تری امتحان کن ⬇️";
-  } else {
-    message.textContent = "آفرین! برنده شدی 🎉";
-    finished = true;
-  }
+    if (guess === secretNumber) {
+        message.textContent = "آفرین! درست حدس زدی 🎉";
+        document.getElementById("guessBtn").disabled = true;
+    } else if (guess < secretNumber) {
+        message.textContent = "عدد بزرگ‌تره!";
+    } else {
+        message.textContent = "عدد کوچک‌تره!";
+    }
 }
 
-function restartGame() {
-  number = Math.floor(Math.random() * 20) + 1;
-  attempts = 0;
-  finished = false;
-
-  document.getElementById("guess").value = "";
-  document.getElementById("message").textContent = "بازی جدید شروع شد!";
-  document.getElementById("counter").textContent = "تعداد تلاش‌ها: ۰";
-}
+checkAuthorization();
 </script>
+
 </body>
 </html>
