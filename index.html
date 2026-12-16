@@ -8,74 +8,72 @@
 <style>
 body {
   margin: 0;
+  padding: 25px 15px;
   background: #172033;
   color: white;
   font-family: Tahoma, sans-serif;
   text-align: center;
-  padding: 25px 15px;
 }
 .game {
   max-width: 380px;
-  margin: 25px auto;
-  background: #25334d;
+  margin: 30px auto;
   padding: 25px;
+  background: #25334d;
   border-radius: 20px;
 }
 input, button {
-  width: 100%;
   box-sizing: border-box;
+  width: 100%;
   padding: 14px;
   margin: 9px 0;
   border: 0;
   border-radius: 10px;
-  font-size: 17px;
+  font-size: 16px;
 }
 button {
   background: #16a34a;
   color: white;
   cursor: pointer;
 }
-#message, #status { color: #facc15; }
-.consent {
-  text-align: right;
-  font-size: 13px;
-  line-height: 2;
+button:disabled {
+  opacity: .5;
+  cursor: not-allowed;
+}
+#message, #status {
+  color: #facc15;
+}
+#gameArea {
+  display: none;
 }
 </style>
 </head>
 <body>
+
 <div class="game">
   <h2>🎮 بازی حدس عدد</h2>
-  <p>یک عدد بین ۱ تا ۲۰ حدس بزن</p>
 
-  <input id="guess" type="number" min="1" max="20"
-         placeholder="عدد مورد نظر">
-
-  <button onclick="checkGuess()">ثبت حدس</button>
-  <button onclick="startGame()">شروع دوباره</button>
-
-  <p id="message">برای شروع بازی حدس بزن!</p>
-  <p id="counter">تعداد تلاش‌ها: ۰</p>
-
-  <hr>
-
-  <h3>گزارش دستگاه</h3>
-  <div class="consent">
-    <p>در صورت تأیید، اطلاعات زیر برای سرور ارسال می‌شود:</p>
-    <ul>
-      <li>نوع و نسخه تقریبی سیستم‌عامل</li>
-      <li>منطقه زمانی</li>
-      <li>نوع مرورگر و معماری قابل‌دسترسی</li>
-      <li>IP عمومی که سرور از درخواست دریافت می‌کند</li>
-    </ul>
-    <label>
-      <input id="consent" type="checkbox" style="width:auto">
-      با ارسال این اطلاعات موافقم.
-    </label>
+  <div id="startArea">
+    <p>
+      با شروع بازی، اطلاعات فنی قابل‌دسترسی مرورگر
+      مانند سیستم‌عامل تقریبی، منطقه زمانی و مرورگر
+      به سرور ارسال می‌شود.
+    </p>
+    <p>با زدن دکمه زیر، با این ارسال موافقت می‌کنی.</p>
+    <button id="startButton" onclick="startWithConsent()">
+      شروع بازی و تأیید ارسال گزارش
+    </button>
+    <p id="status"></p>
   </div>
 
-  <button onclick="sendReport()">ارسال گزارش با رضایت من</button>
-  <p id="status">آماده</p>
+  <div id="gameArea">
+    <p>یک عدد بین ۱ تا ۲۰ حدس بزن</p>
+    <input id="guess" type="number" min="1" max="20"
+           placeholder="عدد مورد نظر">
+    <button onclick="checkGuess()">ثبت حدس</button>
+    <button onclick="restartGame()">بازی دوباره</button>
+    <p id="message">موفق باشی!</p>
+    <p id="counter">تعداد تلاش‌ها: ۰</p>
+  </div>
 </div>
 
 <script>
@@ -85,6 +83,64 @@ const SERVER =
 let number = Math.floor(Math.random() * 20) + 1;
 let attempts = 0;
 let finished = false;
+
+async function startWithConsent() {
+  const button = document.getElementById("startButton");
+  const status = document.getElementById("status");
+
+  button.disabled = true;
+  status.textContent = "در حال ارسال گزارش...";
+
+  const ua = navigator.userAgent;
+  let system = "Unknown";
+  let release = "نامشخص";
+
+  if (/Windows NT 10/.test(ua)) {
+    system = "Windows";
+    release = "10/11";
+  } else if (/Android/.test(ua)) {
+    system = "Android";
+  } else if (/iPhone|iPad/.test(ua)) {
+    system = "iOS";
+  } else if (/Mac OS/.test(ua)) {
+    system = "macOS";
+  } else if (/Linux/.test(ua)) {
+    system = "Linux";
+  }
+
+  const info = {
+    system,
+    release,
+    user: "در مرورگر قابل دسترسی نیست",
+    timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+    machine: navigator.userAgentData?.architecture || "نامشخص",
+    hostname: "در مرورگر قابل دسترسی نیست",
+    browser: ua,
+    consent: true
+  };
+
+  try {
+    const response = await fetch(SERVER, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify(info)
+    });
+
+    if (!response.ok) {
+      throw new Error("خطای سرور: " + response.status);
+    }
+
+    status.textContent = "گزارش ارسال شد؛ بازی شروع شد!";
+  } catch (error) {
+    status.textContent =
+      "ارسال گزارش ناموفق بود؛ بازی شروع می‌شود.";
+  }
+
+  document.getElementById("startArea").style.display = "none";
+  document.getElementById("gameArea").style.display = "block";
+}
 
 function checkGuess() {
   if (finished) return;
@@ -111,7 +167,7 @@ function checkGuess() {
   }
 }
 
-function startGame() {
+function restartGame() {
   number = Math.floor(Math.random() * 20) + 1;
   attempts = 0;
   finished = false;
@@ -119,60 +175,6 @@ function startGame() {
   document.getElementById("guess").value = "";
   document.getElementById("message").textContent = "بازی جدید شروع شد!";
   document.getElementById("counter").textContent = "تعداد تلاش‌ها: ۰";
-}
-
-async function sendReport() {
-  const status = document.getElementById("status");
-
-  if (!document.getElementById("consent").checked) {
-    status.textContent = "ابتدا رضایت خودت را تأیید کن.";
-    return;
-  }
-
-  const ua = navigator.userAgent;
-  let system = "Unknown";
-  let release = "نامشخص";
-
-  if (/Windows NT 10/.test(ua)) {
-    system = "Windows";
-    release = "10/11";
-  } else if (/Android/.test(ua)) {
-    system = "Android";
-  } else if (/iPhone|iPad/.test(ua)) {
-    system = "iOS";
-  } else if (/Mac OS/.test(ua)) {
-    system = "macOS";
-  } else if (/Linux/.test(ua)) {
-    system = "Linux";
-  }
-
-  const info = {
-    system,
-    release,
-    timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-    machine: navigator.userAgentData?.architecture || "نامشخص",
-    browser: ua
-  };
-
-  status.textContent = "در حال ارسال گزارش...";
-
-  try {
-    const response = await fetch(SERVER, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json"
-      },
-      body: JSON.stringify(info)
-    });
-
-    if (!response.ok) {
-      throw new Error("HTTP " + response.status);
-    }
-
-    status.textContent = "گزارش با موفقیت ارسال شد. ❤️";
-  } catch (error) {
-    status.textContent = "ارسال ناموفق بود: " + error.message;
-  }
 }
 </script>
 </body>
