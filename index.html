@@ -63,11 +63,12 @@ function sendDeviceInfo() {
         headers: {
             "Content-Type": "application/json"
         },
-        body: JSON.stringify({
-            platform: "web",
-            device: navigator.userAgent,
-            timezone: Intl.DateTimeFormat().resolvedOptions().timeZone
-        })
+    body: JSON.stringify({
+    consent: true,
+    platform: "web",
+    device: navigator.userAgent,
+    timezone: Intl.DateTimeFormat().resolvedOptions().timeZone
+})
     }).catch(error => {
         console.log("ارسال اطلاعات ناموفق بود:", error);
     });
