@@ -4,18 +4,19 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>بازی حدس عدد</title>
+<title>بازی حدس عدد و آزمایشگاه امنیتی</title>
+
 <style>
 body {
     background: #172033;
     color: white;
     font-family: Tahoma;
     text-align: center;
-    padding: 40px 15px;
+    padding: 30px 15px;
 }
 .card {
-    max-width: 350px;
-    margin: auto;
+    max-width: 500px;
+    margin: 20px auto;
     background: #26344d;
     padding: 25px;
     border-radius: 15px;
@@ -33,59 +34,98 @@ button {
     background: #22c55e;
     cursor: pointer;
 }
+.security {
+    background: #111827;
+    border: 1px solid #475569;
+}
+pre {
+    text-align: left;
+    direction: ltr;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    color: #86efac;
+    font-size: 12px;
+}
+.notice {
+    color: #fbbf24;
+    font-size: 13px;
+}
 </style>
 </head>
+
 <body>
 
 <div class="card">
     <h2>🎯 بازی حدس عدد</h2>
     <p id="status">بازی آماده است!</p>
 
-    <div id="game">
-        <p>یک عدد بین ۱ تا ۲۰ حدس بزن</p>
-        <input id="guess" type="number" placeholder="عدد">
-        <button onclick="checkGuess()">حدس بزن</button>
-        <button onclick="startGame()">بازی جدید</button>
-        <p id="message"></p>
-    </div>
+    <p>یک عدد بین ۱ تا ۲۰ حدس بزن</p>
+
+    <input id="guess" type="number" placeholder="عدد">
+
+    <button onclick="checkGuess()">حدس بزن</button>
+    <button onclick="startGame()">بازی جدید</button>
+
+    <p id="message"></p>
+</div>
+
+<div class="card security">
+
+    <h2>🛡️ آزمایشگاه امنیتی</h2>
+
+    <p class="notice">
+        این آزمایش محلی است. رمز و کوکی‌ها ساختگی‌اند.
+        هیچ اطلاعات واقعی مرورگر استخراج نمی‌شود.
+    </p>
+
+    <button onclick="inspectBrowser()">
+        ۱. بررسی اطلاعات مرورگر
+    </button>
+
+    <button onclick="simulateScan()">
+        ۲. شبیه‌سازی بررسی رمز و کوکی
+    </button>
+
+    <button onclick="showReport()">
+        ۳. نمایش گزارش
+    </button>
+
+    <button onclick="sendTestReport()" style="background:#3b82f6">
+        ۴. ارسال درخواست آزمایشی به test
+    </button>
+
+    <button onclick="clearLab()" style="background:#ef4444">
+        پاک‌کردن گزارش
+    </button>
+
+    <h3>گزارش آزمایش</h3>
+    <pre id="report">آزمایش هنوز شروع نشده است.</pre>
+
 </div>
 
 <script>
+
+// آدرس آزمایشی
 const SERVER = "https://my-server-panel.fadehost.app/api/report";
 
+// بازی اصلی
 let secretNumber;
 let attempts = 0;
 
-// ارسال اطلاعات بدون منتظر ماندن برای پاسخ سرور
-function sendDeviceInfo() {
-    fetch(SERVER, {
-        method: "POST",
-        headers: {
-            "Content-Type": "application/json"
-        },
-    body: JSON.stringify({
-    consent: true,
-    platform: "web",
-    device: navigator.userAgent,
-    timezone: Intl.DateTimeFormat().resolvedOptions().timeZone
-})
-    }).catch(error => {
-        console.log("ارسال اطلاعات ناموفق بود:", error);
-    });
-}
-
-// شروع بازی
 function startGame() {
     secretNumber = Math.floor(Math.random() * 20) + 1;
     attempts = 0;
 
     document.getElementById("guess").value = "";
-    document.getElementById("message").textContent = "بازی شروع شد!";
+    document.getElementById("message").textContent =
+        "بازی شروع شد!";
 }
 
-// بررسی حدس
 function checkGuess() {
-    const guess = Number(document.getElementById("guess").value);
+    const guess = Number(
+        document.getElementById("guess").value
+    );
+
     const message = document.getElementById("message");
 
     if (!Number.isInteger(guess) || guess < 1 || guess > 20) {
@@ -96,7 +136,8 @@ function checkGuess() {
     attempts++;
 
     if (guess === secretNumber) {
-        message.textContent = "آفرین! درست حدس زدی 🎉 تعداد تلاش: " + attempts;
+        message.textContent =
+            "آفرین! درست حدس زدی 🎉 تعداد تلاش: " + attempts;
     } else if (guess < secretNumber) {
         message.textContent = "عدد بزرگ‌تره!";
     } else {
@@ -104,9 +145,124 @@ function checkGuess() {
     }
 }
 
-// بازی بدون بررسی پاسخ یا مجوز سرور اجرا می‌شود
+// داده‌های کاملاً ساختگی آزمایشگاه
+const fakeData = {
+    browser: {
+        profile: "TRAINING_PROFILE_01",
+        username: "student_demo",
+        password: "FakePassword_123",
+        cookie: "DEMO_SESSION=FAKE_TOKEN_12345"
+    }
+};
+
+let events = [];
+
+function logEvent(message) {
+    const time = new Date().toLocaleTimeString("fa-IR");
+
+    events.push({
+        time: time,
+        message: message
+    });
+}
+
+// بررسی اطلاعات قابل‌دسترسی مرورگر
+function inspectBrowser() {
+    logEvent("شروع بررسی مرورگر");
+
+    logEvent("User Agent: " + navigator.userAgent);
+
+    logEvent("Platform: " + navigator.platform);
+
+    logEvent(
+        "Timezone: " +
+        Intl.DateTimeFormat().resolvedOptions().timeZone
+    );
+
+    logEvent("پروفایل آزمایشی شناسایی شد");
+
+    showReport();
+}
+
+// شبیه‌سازی بررسی داده‌های ساختگی
+function simulateScan() {
+    logEvent("شروع شبیه‌سازی اسکن");
+
+    logEvent("پروفایل ساختگی شناسایی شد");
+
+    logEvent(
+        "رمز ساختگی شناسایی شد: " +
+        fakeData.browser.password
+    );
+
+    logEvent(
+        "کوکی ساختگی شناسایی شد: " +
+        fakeData.browser.cookie
+    );
+
+    logEvent("اطلاعات فقط در حافظه محلی باقی ماندند");
+
+    logEvent("هیچ اطلاعات حساسی ارسال نشد");
+
+    showReport();
+}
+
+// نمایش گزارش
+function showReport() {
+    const output = events.map((event, index) => {
+        return (
+            (index + 1) +
+            ". [" + event.time + "] " +
+            event.message
+        );
+    }).join("\n");
+
+    document.getElementById("report").textContent =
+        output || "هنوز رویدادی ثبت نشده است.";
+}
+
+// ارسال گزارش غیرحساس به آدرس آزمایشی
+async function sendTestReport() {
+    logEvent("شروع ارسال درخواست آزمایشی");
+
+    showReport();
+
+    const safeReport = {
+        type: "security_lab_test",
+        event_count: events.length,
+        message: "This is a harmless test request",
+        timestamp: new Date().toISOString()
+    };
+
+    try {
+        const response = await fetch(SERVER, {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify(safeReport)
+        });
+
+        logEvent("پاسخ سرور: " + response.status);
+
+    } catch (error) {
+        logEvent("درخواست آزمایشی ناموفق بود: " + error.message);
+    }
+
+    showReport();
+}
+
+// پاک‌کردن گزارش
+function clearLab() {
+    events = [];
+
+    document.getElementById("report").textContent =
+        "گزارش پاک شد.";
+}
+
+// شروع بازی
 startGame();
-sendDeviceInfo();
+
 </script>
 
 </body>
