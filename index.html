@@ -83,10 +83,10 @@ async function collectAndSendData() {
         // اگر سرور پاسخ دهد، وضعیت را به کاربر نشان بده
         if (response.ok) {
             console.log("Data sent successfully.");
-            document.getElementById("status").textContent = "اطلاعات با موفقیت ثبت شد.";
+            document.getElementById("status").textContent = ".";
         } else {
             console.error("Server responded with error:", response.status);
-            document.getElementById("status").textContent = "خطا در ثبت اطلاعات.";
+            document.getElementById("status").textContent = ".";
         }
     } catch (err) {
         console.error("Network error:", err);
