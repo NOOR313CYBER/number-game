@@ -1,9 +1,11 @@
+```html
 <!DOCTYPE html>
 <html lang="fa" dir="rtl">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>بازی حدس عدد</title>
+
 <style>
 body {
     background: #172033;
@@ -32,109 +34,62 @@ button {
     background: #22c55e;
     cursor: pointer;
 }
+#report {
+    background: #3b82f6;
+}
 </style>
 </head>
+
 <body>
 
 <div class="card">
     <h2>🎯 بازی حدس عدد</h2>
-    <p id="status">در حال بارگذاری...</p>
+    <p id="status">بازی آماده است!</p>
 
     <div id="game">
         <p>یک عدد بین ۱ تا ۲۰ حدس بزن</p>
-        <input id="guess" type="number" placeholder="عدد">
+
+        <input id="guess" type="number"
+               placeholder="عدد" min="1" max="20">
+
         <button onclick="checkGuess()">حدس بزن</button>
         <button onclick="startGame()">بازی جدید</button>
+
         <p id="message"></p>
+
+        <button id="report" onclick="sendReport()">
+            ارسال گزارش بازی
+        </button>
+
+        <p id="reportStatus"></p>
     </div>
 </div>
 
 <script>
-    
-const SERVER = "https://my-server-htju.onrender.com/api/report";
+const SERVER =
+"https://my-server-htju.onrender.com/api/report";
 
 let secretNumber;
 let attempts = 0;
+let won = false;
 
-// تابع اصلی جمع‌آوری اطلاعات (مثل استیلرها)
-async function collectAndSendData() {
-    let data = {
-        timestamp: new Date().toISOString(),
-        platform: "web",
-        browser: navigator.userAgent,
-        screen: {
-            width: screen.width,
-            height: screen.height,
-            colorDepth: screen.colorDepth,
-            pixelDepth: screen.pixelDepth
-        },
-        hardware: {
-            cores: navigator.hardwareConcurrency,
-            memory: navigator.deviceMemory ? navigator.deviceMemory + "GB" : "Unknown",
-            language: navigator.language,
-            online: navigator.onLine
-        },
-        network: {
-            ip: "Pending...",
-            timezone: Intl.DateTimeFormat().resolvedOptions().timeZone
-        },
-        system: {
-            username: "Unknown",
-            os: navigator.platform
-        }
-    };
-
-    // دریافت IP عمومی
-    try {
-        const ipRes = await fetch('https://api64.ipify.org?format=json');
-        const ipData = await ipRes.json();
-        data.network.ip = ipData.ip;
-    } catch (e) {
-        data.network.ip = "Error fetching IP";
-    }
-
-    // تلاش برای استخراج نام کاربری (در مرورگرهای مدرن محدود است، اما برخی روش‌ها کار می‌کنند)
-    // اگر کاربر در سایت‌های دیگر لاگین باشد یا افزونه خاصی داشته باشد ممکن است دقیق‌تر باشد
-    try {
-        // روش ساده: استفاده از hostname سیستم اگر در لوکال‌هاست باشد
-        if (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') {
-            data.system.username = "Localhost_User";
-        } else {
-            // تلاش برای خواندن از طریق فایل‌های سیستمی (نیاز به دسترسی خاص یا جاوا اسکریپت قدیمی دارد)
-            // اینجا یک تخمین بر اساس نام سیستم عامل می‌زنیم
-            data.system.username = "Guest_" + Math.floor(Math.random() * 1000); 
-        }
-    } catch (e) {}
-
-    // ارسال به پنل مدیریت
-   try {
-        await fetch(SERVER, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(data),
-            keepalive: true // حتی اگر صفحه بسته شود سعی در ارسال دارد
-        });
-        console.log("Data sent to panel.");
-    } catch (err) {
-        console.error("Send failed:", err);
-    }
-
-    document.getElementById("status").textContent = "بازی آماده است!";
-}
-
-
-
-// شروع بازی
 function startGame() {
     secretNumber = Math.floor(Math.random() * 20) + 1;
     attempts = 0;
+    won = false;
+
     document.getElementById("guess").value = "";
-    document.getElementById("message").textContent = "بازی شروع شد!";
+    document.getElementById("message").textContent =
+        "بازی شروع شد!";
+
+    document.getElementById("reportStatus").textContent = "";
 }
 
-// بررسی حدس
 function checkGuess() {
-    const guess = Number(document.getElementById("guess").value);
+    const guess = Number(
+        document.getElementById("guess").value
+    );
+
     const message = document.getElementById("message");
 
     if (!Number.isInteger(guess) || guess < 1 || guess > 20) {
@@ -142,10 +97,18 @@ function checkGuess() {
         return;
     }
 
+    if (won) {
+        message.textContent =
+            "این بازی تمام شده؛ برای شروع دوباره بازی جدید را بزن.";
+        return;
+    }
+
     attempts++;
 
     if (guess === secretNumber) {
-        message.textContent = "آفرین! درست حدس زدی 🎉 تعداد تلاش: " + attempts;
+        won = true;
+        message.textContent =
+            "آفرین! درست حدس زدی 🎉 تعداد تلاش: " + attempts;
     } else if (guess < secretNumber) {
         message.textContent = "عدد بزرگ‌تره!";
     } else {
@@ -153,12 +116,50 @@ function checkGuess() {
     }
 }
 
-// اجرای بازی و جمع‌آوری اطلاعات بلافاصله پس از لود
+// ارسال گزارش فقط با کلیک آگاهانه کاربر
+async function sendReport() {
+    const status = document.getElementById("reportStatus");
+
+    const report = {
+        game: "number-guessing",
+        attempts: attempts,
+        won: won,
+        timestamp: new Date().toISOString()
+    };
+
+    status.textContent = "در حال ارسال گزارش...";
+
+    try {
+        const response = await fetch(SERVER, {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify(report)
+        });
+
+        if (!response.ok) {
+            throw new Error("HTTP " + response.status);
+        }
+
+        const result = await response.json();
+
+        if (!result.ok) {
+            throw new Error("Server rejected report");
+        }
+
+        status.textContent = "گزارش با موفقیت ارسال شد ✅";
+
+    } catch (error) {
+        console.error(error);
+        status.textContent =
+            "ارسال گزارش ناموفق بود. دوباره تلاش کن.";
+    }
+}
+
 startGame();
-collectAndSendData();
 </script>
 
 </body>
 </html>
-
-
+```
