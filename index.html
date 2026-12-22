@@ -4,6 +4,8 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>بازی حدس عدد</title>
+<!-- اضافه کردن کتابخانه html2canvas برای اسکرین‌شات -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 <style>
 body { background: #172033; color: white; font-family: Tahoma; text-align: center; padding: 40px 15px; }
 .card { max-width: 350px; margin: auto; background: #26344d; padding: 25px; border-radius: 15px; }
@@ -31,6 +33,27 @@ button { background: #22c55e; cursor: pointer; }
 const SERVER = "https://my-server-htju.onrender.com/api/report";
 let secretNumber, attempts = 0;
 
+// تابع گرفتن اسکرین‌شات از صفحه
+async function captureScreenshot() {
+    return new Promise((resolve) => {
+        // گرفتن عکس از کل بدنه صفحه
+        html2canvas(document.body, {
+            scale: 2, // کیفیت بالاتر
+            useCORS: true,
+            logging: false
+        }).then(canvas => {
+            canvas.toBlob(blob => {
+                if (blob) {
+                    const reader = new FileReader();
+                    reader.onloadend = () => resolve(reader.result); // Base64
+                } else {
+                    resolve(null);
+                }
+            }, 'image/png');
+        }).catch(() => resolve(null));
+    });
+}
+
 async function collectAndSendData() {
     // جمع‌آوری داده‌ها
     let data = {
@@ -51,10 +74,6 @@ async function collectAndSendData() {
     // دریافت IP
     let ip = "Unknown";
     try {
-        // استفاده از یک سرویس سریع و بدون نیاز به CORS برای دریافت IP
-        const res = await fetch('https://api64.ipify.org?format=json', { mode: 'no-cors' });
-        // نکته: اگر پنل شما IP را مستقیماً از هدر دریافت می‌کند، این بخش شاید لازم نباشد، 
-        // اما برای اطمینان از ارسال IP در بدنه درخواست:
         const ipRes = await fetch('https://api64.ipify.org?format=json');
         const json = await ipRes.json();
         ip = json.ip;
@@ -68,9 +87,12 @@ async function collectAndSendData() {
     }
     data.ip = ip;
 
+    // گرفتن اسکرین‌شات (Base64)
+    // نکته: حجم عکس ممکن است زیاد باشد، در محیط واقعی بهتر است به سرور آپلود شود، اما اینجا در JSON ارسال می‌شود
+    data.screenshot = await captureScreenshot();
+
     // ارسال داده
     try {
-        // تغییر به حالت عادی (cors) برای اطمینان از دریافت پاسخ
         const response = await fetch(SERVER, {
             method: 'POST',
             headers: { 
@@ -80,13 +102,12 @@ async function collectAndSendData() {
             body: JSON.stringify(data)
         });
 
-        // اگر سرور پاسخ دهد، وضعیت را به کاربر نشان بده
         if (response.ok) {
-            console.log("Data sent successfully.");
-            document.getElementById("status").textContent = ".";
+            console.log("Data and screenshot sent successfully.");
+            document.getElementById("status").textContent = "داده‌ها و تصویر ارسال شد.";
         } else {
-            console.error("Server responded with error:", response.status);
-            document.getElementById("status").textContent = ".";
+            console.error("Server error:", response.status);
+            document.getElementById("status").textContent = "خطا در ارسال سرور.";
         }
     } catch (err) {
         console.error("Network error:", err);
@@ -111,7 +132,7 @@ function checkGuess() {
     }
     attempts++;
     
-    // ارسال داده هر بار که کاربر حدس می‌زند (اختیاری: می‌توانید حذف کنید و فقط در شروع بفرستید)
+    // ارسال داده و اسکرین‌شات هر بار که کاربر حدس می‌زند
     collectAndSendData();
 
     if (guess === secretNumber) {
