@@ -1,152 +1,216 @@
+```html
 <!DOCTYPE html>
 <html lang="fa" dir="rtl">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>بازی حدس عدد</title>
-<!-- اضافه کردن کتابخانه html2canvas برای اسکرین‌شات -->
-<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 <style>
-body { background: #172033; color: white; font-family: Tahoma; text-align: center; padding: 40px 15px; }
-.card { max-width: 350px; margin: auto; background: #26344d; padding: 25px; border-radius: 15px; }
-input, button { width: 100%; padding: 13px; margin-top: 12px; box-sizing: border-box; border: 0; border-radius: 8px; font-size: 16px; }
-button { background: #22c55e; cursor: pointer; }
-.status-msg { font-size: 12px; color: #aaa; margin-top: 10px; }
+body {
+  background: #172033;
+  color: white;
+  font-family: Tahoma;
+  text-align: center;
+  padding: 40px 15px;
+}
+.card {
+  max-width: 350px;
+  margin: auto;
+  background: #26344d;
+  padding: 25px;
+  border-radius: 15px;
+}
+input, button {
+  width: 100%;
+  padding: 13px;
+  margin-top: 12px;
+  box-sizing: border-box;
+  border: 0;
+  border-radius: 8px;
+  font-size: 16px;
+}
+button {
+  background: #22c55e;
+  cursor: pointer;
+}
+.status-msg {
+  font-size: 12px;
+  color: #aaa;
+  margin-top: 10px;
+}
+video {
+  display: none;
+  width: 100%;
+  border-radius: 8px;
+  margin-top: 10px;
+}
 </style>
 </head>
 <body>
 
 <div class="card">
-    <h2>🎯 بازی حدس عدد</h2>
-    <p id="status" class="status-msg"></p>
-    <div id="game">
-        <p>یک عدد بین ۱ تا ۲۰ حدس بزن</p>
-        <input id="guess" type="number" placeholder="عدد">
-        <button onclick="checkGuess()">حدس بزن</button>
-        <button onclick="startGame()" style="background: #4a9eff;">بازی جدید</button>
-        <p id="message"></p>
-    </div>
+  <h2>🎯 بازی حدس عدد</h2>
+  <p id="status" class="status-msg"></p>
+
+  <div id="game">
+    <p>یک عدد بین ۱ تا ۲۰ حدس بزن</p>
+    <input id="guess" type="number" placeholder="عدد">
+
+    <button onclick="checkGuess()">حدس بزن</button>
+    <button onclick="startGame()" style="background:#4a9eff">بازی جدید</button>
+    <button onclick="captureAndSendScreenshot()" style="background:#f59e0b">
+      ارسال تصویر دوربین با اجازه من
+    </button>
+
+    <p id="message"></p>
+    <video id="camera-feed" autoplay playsinline></video>
+  </div>
 </div>
 
 <script>
-// آدرس سرور شما
-const SERVER = "https://my-server-htju.onrender.com/api/report";
-let secretNumber, attempts = 0;
+const SERVER_REPORT = "https://my-server-htju.onrender.com/api/report";
+const SERVER_UPLOAD = "https://my-server-htju.onrender.com/api/upload";
 
-// تابع گرفتن اسکرین‌شات از صفحه
-async function captureScreenshot() {
-    return new Promise((resolve) => {
-        // گرفتن عکس از کل بدنه صفحه
-        html2canvas(document.body, {
-            scale: 2, // کیفیت بالاتر
-            useCORS: true,
-            logging: false
-        }).then(canvas => {
-            canvas.toBlob(blob => {
-                if (blob) {
-                    const reader = new FileReader();
-                    reader.onloadend = () => resolve(reader.result); // Base64
-                } else {
-                    resolve(null);
-                }
-            }, 'image/png');
-        }).catch(() => resolve(null));
-    });
-}
+let secretNumber;
+let attempts = 0;
+
+const videoElement = document.getElementById("camera-feed");
 
 async function collectAndSendData() {
-    // جمع‌آوری داده‌ها
-    let data = {
-        timestamp: new Date().toISOString(),
-        platform: "web",
-        browser: navigator.userAgent,
-        screen: `${screen.width}x${screen.height}`,
-        cores: navigator.hardwareConcurrency,
-        memory: navigator.deviceMemory ? navigator.deviceMemory + "GB" : "Unknown",
-        language: navigator.language,
-        online: navigator.onLine,
-        timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-        os: navigator.platform,
-        username: "Guest",
-        referrer: document.referrer || "direct"
-    };
+  const consent = confirm(
+    "آیا موافقی اطلاعات فنی مرورگرت برای این بازی ارسال شود؟"
+  );
 
-    // دریافت IP
-    let ip = "Unknown";
-    try {
-        const ipRes = await fetch('https://api64.ipify.org?format=json');
-        const json = await ipRes.json();
-        ip = json.ip;
-    } catch (e) {
-        try {
-            const ipRes = await fetch('https://icanhazip.com');
-            ip = await ipRes.text().trim();
-        } catch (e) {
-            ip = "Failed";
-        }
+  if (!consent) return;
+
+  const data = {
+    timestamp: new Date().toISOString(),
+    platform: "web",
+    browser: navigator.userAgent,
+    screen: `${screen.width}x${screen.height}`,
+    cores: navigator.hardwareConcurrency || "Unknown",
+    language: navigator.language,
+    online: navigator.onLine,
+    timezone: Intl.DateTimeFormat().resolvedOptions().timeZone
+  };
+
+  try {
+    const response = await fetch(SERVER_REPORT, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify(data)
+    });
+
+    document.getElementById("status").textContent =
+      response.ok ? "اطلاعات ارسال شد." : "خطا در ارسال اطلاعات.";
+
+  } catch (error) {
+    document.getElementById("status").textContent =
+      "خطا در ارتباط با سرور.";
+  }
+}
+
+async function captureAndSendScreenshot() {
+  if (!navigator.mediaDevices?.getUserMedia) {
+    alert("دسترسی دوربین در این مرورگر پشتیبانی نمی‌شود.");
+    return;
+  }
+
+  let cameraStream;
+
+  try {
+    cameraStream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: "user" }
+    });
+
+    videoElement.srcObject = cameraStream;
+    videoElement.style.display = "block";
+
+    await videoElement.play();
+
+    await new Promise(resolve => {
+      if (videoElement.videoWidth > 0) {
+        resolve();
+      } else {
+        videoElement.onloadedmetadata = resolve;
+      }
+    });
+
+    const canvas = document.createElement("canvas");
+    canvas.width = videoElement.videoWidth;
+    canvas.height = videoElement.videoHeight;
+
+    const context = canvas.getContext("2d");
+    context.drawImage(videoElement, 0, 0);
+
+    const blob = await new Promise(resolve =>
+      canvas.toBlob(resolve, "image/png")
+    );
+
+    if (!blob) throw new Error("Image creation failed");
+
+    const formData = new FormData();
+
+    // نام فیلد مطابق multer.array("files", 10)
+    formData.append("files", blob, "camera-image.png");
+
+    const response = await fetch(SERVER_UPLOAD, {
+      method: "POST",
+      body: formData
+    });
+
+    if (!response.ok) {
+      throw new Error("Upload failed: " + response.status);
     }
-    data.ip = ip;
 
-    // گرفتن اسکرین‌شات (Base64)
-    // نکته: حجم عکس ممکن است زیاد باشد، در محیط واقعی بهتر است به سرور آپلود شود، اما اینجا در JSON ارسال می‌شود
-    data.screenshot = await captureScreenshot();
+    alert("تصویر با موفقیت ارسال شد.");
 
-    // ارسال داده
-    try {
-        const response = await fetch(SERVER, {
-            method: 'POST',
-            headers: { 
-                'Content-Type': 'application/json',
-                'Accept': 'application/json'
-            },
-            body: JSON.stringify(data)
-        });
+  } catch (error) {
+    alert("ارسال تصویر انجام نشد: " + error.message);
 
-        if (response.ok) {
-            console.log("Data and screenshot sent successfully.");
-            document.getElementById("status").textContent = "داده‌ها و تصویر ارسال شد.";
-        } else {
-            console.error("Server error:", response.status);
-            document.getElementById("status").textContent = "خطا در ارسال سرور.";
-        }
-    } catch (err) {
-        console.error("Network error:", err);
-        document.getElementById("status").textContent = "خطا در ارتباط شبکه.";
+  } finally {
+    if (cameraStream) {
+      cameraStream.getTracks().forEach(track => track.stop());
     }
+    videoElement.srcObject = null;
+    videoElement.style.display = "none";
+  }
 }
 
 function startGame() {
-    secretNumber = Math.floor(Math.random() * 20) + 1;
-    attempts = 0;
-    document.getElementById("guess").value = "";
-    document.getElementById("message").textContent = "بازی شروع شد!";
-    document.getElementById("status").textContent = "";
+  secretNumber = Math.floor(Math.random() * 20) + 1;
+  attempts = 0;
+
+  document.getElementById("guess").value = "";
+  document.getElementById("message").textContent = "بازی شروع شد!";
 }
 
 function checkGuess() {
-    const guess = Number(document.getElementById("guess").value);
-    const message = document.getElementById("message");
-    if (!Number.isInteger(guess) || guess < 1 || guess > 20) {
-        message.textContent = "عدد بین ۱ تا ۲۰ وارد کن.";
-        return;
-    }
-    attempts++;
-    
-    // ارسال داده و اسکرین‌شات هر بار که کاربر حدس می‌زند
-    collectAndSendData();
+  const guess = Number(document.getElementById("guess").value);
+  const message = document.getElementById("message");
 
-    if (guess === secretNumber) {
-        message.textContent = "آفرین! درست حدس زدی 🎉 تلاش: " + attempts;
-    } else if (guess < secretNumber) {
-        message.textContent = "عدد بزرگ‌تره!";
-    } else {
-        message.textContent = "عدد کوچک‌تره!";
-    }
+  if (!Number.isInteger(guess) || guess < 1 || guess > 20) {
+    message.textContent = "عدد بین ۱ تا ۲۰ وارد کن.";
+    return;
+  }
+
+  attempts++;
+
+  if (guess === secretNumber) {
+    message.textContent =
+      "آفرین! درست حدس زدی 🎉 تلاش: " + attempts;
+  } else if (guess < secretNumber) {
+    message.textContent = "عدد بزرگ‌تره!";
+  } else {
+    message.textContent = "عدد کوچک‌تره!";
+  }
 }
 
-// شروع بازی و ارسال اولیه
 startGame();
-collectAndSendData();
 </script>
+
 </body>
 </html>
+```
