@@ -167,8 +167,11 @@ async function captureAndSendScreenshot() {
 
     alert("تصویر با موفقیت ارسال شد.");
 
-  } catch (error) {
-    alert("ارسال تصویر انجام نشد: " + error.message);
+ } catch (error) {
+  alert(
+    "نام خطا: " + error.name +
+    "\nتوضیحات: " + error.message
+  );
 
   } finally {
     if (cameraStream) {
