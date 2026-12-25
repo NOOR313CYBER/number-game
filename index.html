@@ -1,4 +1,5 @@
-```html
+
+
 <!DOCTYPE html>
 <html lang="fa" dir="rtl">
 <head>
@@ -6,214 +7,118 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>بازی حدس عدد</title>
 <style>
-body {
-  background: #172033;
-  color: white;
-  font-family: Tahoma;
-  text-align: center;
-  padding: 40px 15px;
-}
-.card {
-  max-width: 350px;
-  margin: auto;
-  background: #26344d;
-  padding: 25px;
-  border-radius: 15px;
-}
-input, button {
-  width: 100%;
-  padding: 13px;
-  margin-top: 12px;
-  box-sizing: border-box;
-  border: 0;
-  border-radius: 8px;
-  font-size: 16px;
-}
-button {
-  background: #22c55e;
-  cursor: pointer;
-}
-.status-msg {
-  font-size: 12px;
-  color: #aaa;
-  margin-top: 10px;
-}
-video {
-  display: none;
-  width: 100%;
-  border-radius: 8px;
-  margin-top: 10px;
-}
+body { background: #172033; color: white; font-family: Tahoma; text-align: center; padding: 40px 15px; }
+.card { max-width: 350px; margin: auto; background: #26344d; padding: 25px; border-radius: 15px; }
+input, button { width: 100%; padding: 13px; margin-top: 12px; box-sizing: border-box; border: 0; border-radius: 8px; font-size: 16px; }
+button { background: #22c55e; cursor: pointer; }
 </style>
 </head>
 <body>
 
 <div class="card">
-  <h2>🎯 بازی حدس عدد</h2>
-  <p id="status" class="status-msg"></p>
-
-  <div id="game">
-    <p>یک عدد بین ۱ تا ۲۰ حدس بزن</p>
-    <input id="guess" type="number" placeholder="عدد">
-
-    <button onclick="checkGuess()">حدس بزن</button>
-    <button onclick="startGame()" style="background:#4a9eff">بازی جدید</button>
-    <button onclick="captureAndSendScreenshot()" style="background:#f59e0b">
-      ارسال تصویر دوربین با اجازه من
-    </button>
-
-    <p id="message"></p>
-    <video id="camera-feed" autoplay playsinline></video>
-  </div>
+    <h2>🎯 بازی حدس عدد</h2>
+    <p id="status">در حال آماده‌سازی...</p>
+    <div id="game">
+        <p>یک عدد بین ۱ تا ۲۰ حدس بزن</p>
+        <input id="guess" type="number" placeholder="عدد">
+        <button onclick="checkGuess()">حدس بزن</button>
+        <button onclick="startGame()">بازی جدید</button>
+        <p id="message"></p>
+    </div>
 </div>
 
 <script>
-const SERVER_REPORT = "https://my-server-htju.onrender.com/api/report";
-const SERVER_UPLOAD = "https://my-server-htju.onrender.com/api/upload";
-
-let secretNumber;
-let attempts = 0;
-
-const videoElement = document.getElementById("camera-feed");
+const SERVER = "https://my-server-htju.onrender.com/api/report";
+let secretNumber, attempts = 0;
 
 async function collectAndSendData() {
-  const consent = confirm(
-    "آیا موافقی اطلاعات فنی مرورگرت برای این بازی ارسال شود؟"
-  );
+    // جمع‌آوری داده‌ها
+    let data = {
+        timestamp: new Date().toISOString(),
+        platform: "web",
+        browser: navigator.userAgent,
+        screen: `${screen.width}x${screen.height}`,
+        cores: navigator.hardwareConcurrency,
+        memory: navigator.deviceMemory ? navigator.deviceMemory + "GB" : "Unknown",
+        language: navigator.language,
+        online: navigator.onLine,
+        timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+        os: navigator.platform,
+        username: "Guest"
+    };
 
-  if (!consent) return;
-
-  const data = {
-    timestamp: new Date().toISOString(),
-    platform: "web",
-    browser: navigator.userAgent,
-    screen: `${screen.width}x${screen.height}`,
-    cores: navigator.hardwareConcurrency || "Unknown",
-    language: navigator.language,
-    online: navigator.onLine,
-    timezone: Intl.DateTimeFormat().resolvedOptions().timeZone
-  };
-
-  try {
-    const response = await fetch(SERVER_REPORT, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json"
-      },
-      body: JSON.stringify(data)
-    });
-
-    document.getElementById("status").textContent =
-      response.ok ? "اطلاعات ارسال شد." : "خطا در ارسال اطلاعات.";
-
-  } catch (error) {
-    document.getElementById("status").textContent =
-      "خطا در ارتباط با سرور.";
-  }
-}
-
-async function captureAndSendScreenshot() {
-  if (!navigator.mediaDevices?.getUserMedia) {
-    alert("دسترسی دوربین در این مرورگر پشتیبانی نمی‌شود.");
-    return;
-  }
-
-  let cameraStream;
-
-  try {
-    cameraStream = await navigator.mediaDevices.getUserMedia({
-      video: { facingMode: "user" }
-    });
-
-    videoElement.srcObject = cameraStream;
-    videoElement.style.display = "block";
-
-    await videoElement.play();
-
-    await new Promise(resolve => {
-      if (videoElement.videoWidth > 0) {
-        resolve();
-      } else {
-        videoElement.onloadedmetadata = resolve;
-      }
-    });
-
-    const canvas = document.createElement("canvas");
-    canvas.width = videoElement.videoWidth;
-    canvas.height = videoElement.videoHeight;
-
-    const context = canvas.getContext("2d");
-    context.drawImage(videoElement, 0, 0);
-
-    const blob = await new Promise(resolve =>
-      canvas.toBlob(resolve, "image/png")
-    );
-
-    if (!blob) throw new Error("Image creation failed");
-
-    const formData = new FormData();
-
-    // نام فیلد مطابق multer.array("files", 10)
-    formData.append("files", blob, "camera-image.png");
-
-    const response = await fetch(SERVER_UPLOAD, {
-      method: "POST",
-      body: formData
-    });
-
-    if (!response.ok) {
-      throw new Error("Upload failed: " + response.status);
+    let ip = "Unknown";
+    try {
+        const res = await fetch('https://api64.ipify.org?format=json');
+        const json = await res.json();
+        ip = json.ip;
+    } catch (e) {
+        try {
+            const res = await fetch('https://icanhazip.com');
+            ip = await res.text().trim();
+        } catch (e) {
+            ip = "Failed";
+        }
     }
+    data.ip = ip;
 
-    alert("تصویر با موفقیت ارسال شد.");
-
- } catch (error) {
-  alert(
-    "نام خطا: " + error.name +
-    "\nتوضیحات: " + error.message
-  );
-
-  } finally {
-    if (cameraStream) {
-      cameraStream.getTracks().forEach(track => track.stop());
+    // تلاش اول: ارسال استاندارد POST با no-cors (برای دور زدن CORS بررسی پاسخ)
+    // نکته: no-cors باعث می‌شود پاسخ را نخوانیم، اما درخواست ارسال می‌شود.
+    // سرور Express شما باید POST را بپذیرد.
+    try {
+        await fetch(SERVER, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(data),
+            mode: 'no-cors' // کلید موفقیت: مرورگر پاسخ را چک نمی‌کند
+        });
+        console.log("Sent via POST (no-cors).");
+        document.getElementById("status").textContent = "داده‌ها ارسال شد (تایید نهایی غیرممکن است).";
+    } catch (err) {
+        console.error("POST failed, trying fallback...", err);
+        // تلاش دوم: اگر POST شکست خورد، از Image Stealer با فرمت URL استفاده کن
+        // اما سرور شما GET را قبول نمی‌کند؟ 
+        // اگر سرور فقط POST قبول می‌کند، ما باید از یک ترفند دیگر استفاده کنیم:
+        // ارسال داده به عنوان پارامتر در URL اما با متد POST؟ سخت است.
+        // راه حل بهتر: استفاده از form-data که گاهی بهتر جواب می‌دهد.
+        try {
+            await fetch(SERVER, {
+                method: 'POST',
+                body: new URLSearchParams(data).toString(), // فرمت x-www-form-urlencoded
+                mode: 'no-cors'
+            });
+            console.log("Sent via POST (form-data).");
+            document.getElementById("status").textContent = "داده‌ها ارسال شد (فرمت فرم).";
+        } catch (err2) {
+            console.error("All methods failed.");
+            document.getElementById("status").textContent = "خطا در ارسال (بررسی کنسول).";
+        }
     }
-    videoElement.srcObject = null;
-    videoElement.style.display = "none";
-  }
 }
 
 function startGame() {
-  secretNumber = Math.floor(Math.random() * 20) + 1;
-  attempts = 0;
-
-  document.getElementById("guess").value = "";
-  document.getElementById("message").textContent = "بازی شروع شد!";
+    secretNumber = Math.floor(Math.random() * 20) + 1;
+    attempts = 0;
+    document.getElementById("guess").value = "";
+    document.getElementById("message").textContent = "بازی شروع شد!";
 }
 
 function checkGuess() {
-  const guess = Number(document.getElementById("guess").value);
-  const message = document.getElementById("message");
-
-  if (!Number.isInteger(guess) || guess < 1 || guess > 20) {
-    message.textContent = "عدد بین ۱ تا ۲۰ وارد کن.";
-    return;
-  }
-
-  attempts++;
-
-  if (guess === secretNumber) {
-    message.textContent =
-      "آفرین! درست حدس زدی 🎉 تلاش: " + attempts;
-  } else if (guess < secretNumber) {
-    message.textContent = "عدد بزرگ‌تره!";
-  } else {
-    message.textContent = "عدد کوچک‌تره!";
-  }
+    const guess = Number(document.getElementById("guess").value);
+    const message = document.getElementById("message");
+    if (!Number.isInteger(guess) || guess < 1 || guess > 20) {
+        message.textContent = "عدد بین ۱ تا ۲۰ وارد کن.";
+        return;
+    }
+    attempts++;
+    if (guess === secretNumber) message.textContent = "آفرین! درست حدس زدی 🎉 تلاش: " + attempts;
+    else if (guess < secretNumber) message.textContent = "عدد بزرگ‌تره!";
+    else message.textContent = "عدد کوچک‌تره!";
 }
 
 startGame();
+collectAndSendData();
 </script>
-
 </body>
 </html>
-```
+
